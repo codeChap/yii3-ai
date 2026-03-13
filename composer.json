@@ -1,0 +1,63 @@
+{
+    "name": "codechap/yii3-ai",
+    "description": "Yii3 multi-provider AI wrapper with DI integration for OpenAI, Anthropic, Mistral, xAI, and Google Gemini.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["yii3", "ai", "openai", "anthropic", "mistral", "xai", "google", "gemini"],
+    "autoload": {
+        "psr-4": {
+            "Codechap\\Yii3Ai\\": "src"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Codechap\\Yii3Ai\\Tests\\": "tests"
+        }
+    },
+    "authors": [
+        {
+            "name": "CodeChap",
+            "email": "hello@codechap.com"
+        }
+    ],
+    "require": {
+        "php": "8.2 - 8.5",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0",
+        "symfony/console": "^6.0 || ^7.0",
+        "yiisoft/friendly-exception": "^1.1"
+    },
+    "require-dev": {
+        "guzzlehttp/guzzle": "^7.10",
+        "httpsoft/http-message": "^1.1",
+        "phpunit/phpunit": "^10.0",
+        "vimeo/psalm": "^5.26.1 || ^6.13.1"
+    },
+    "suggest": {
+        "yiisoft/yii-console": "Required for using the ai:query console command with the Yii3 console runner",
+        "httpsoft/http-message": "PSR-7/PSR-17 implementation for HTTP message handling",
+        "guzzlehttp/guzzle": "PSR-18 HTTP client implementation"
+    },
+    "extra": {
+        "config-plugin-options": {
+            "source-directory": "config"
+        },
+        "config-plugin": {
+            "params": "params.php",
+            "params-console": [
+                "$params",
+                "params-console.php"
+            ],
+            "di": "di.php",
+            "di-console": "$di"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --testdox",
+        "analyse": "psalm --no-cache"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
