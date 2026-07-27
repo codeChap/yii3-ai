@@ -83,6 +83,68 @@ final class OpenAiServiceTest extends TestCase
         $this->assertNotSame($service2, $service3);
     }
 
+    public function testDefaultModelIsCurrent(): void
+    {
+        $data = null;
+
+        $httpTransport = $this->createMock(HttpTransportInterface::class);
+        $httpTransport->method('postJson')->willReturnCallback(
+            function (string $url, array $headers, array $requestData) use (&$data): array {
+                $data = $requestData;
+
+                return ['choices' => [['message' => ['content' => 'ok']]]];
+            },
+        );
+
+        (new OpenAiService('dummy-key', $httpTransport))->query('Hi');
+
+        $this->assertSame('gpt-5.5', $data['model']);
+    }
+
+    public function testMaxTokensIsSentAsMaxCompletionTokensForReasoningModels(): void
+    {
+        $data = null;
+
+        $httpTransport = $this->createMock(HttpTransportInterface::class);
+        $httpTransport->method('postJson')->willReturnCallback(
+            function (string $url, array $headers, array $requestData) use (&$data): array {
+                $data = $requestData;
+
+                return ['choices' => [['message' => ['content' => 'ok']]]];
+            },
+        );
+
+        (new OpenAiService('dummy-key', $httpTransport))
+            ->withModel('gpt-5.5')
+            ->withMaxTokens(256)
+            ->query('Hi');
+
+        $this->assertSame(256, $data['max_completion_tokens']);
+        $this->assertNull($data['max_tokens']);
+    }
+
+    public function testMaxTokensIsSentAsMaxTokensForLegacyModels(): void
+    {
+        $data = null;
+
+        $httpTransport = $this->createMock(HttpTransportInterface::class);
+        $httpTransport->method('postJson')->willReturnCallback(
+            function (string $url, array $headers, array $requestData) use (&$data): array {
+                $data = $requestData;
+
+                return ['choices' => [['message' => ['content' => 'ok']]]];
+            },
+        );
+
+        (new OpenAiService('dummy-key', $httpTransport))
+            ->withModel('gpt-4o')
+            ->withMaxTokens(256)
+            ->query('Hi');
+
+        $this->assertSame(256, $data['max_tokens']);
+        $this->assertNull($data['max_completion_tokens']);
+    }
+
     public function testWithReasoningEffort(): void
     {
         $mockResponse = [

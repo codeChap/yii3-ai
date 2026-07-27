@@ -9,6 +9,7 @@ use Codechap\Yii3Ai\AiServiceInterface;
 use Codechap\Yii3Ai\HttpTransportInterface;
 use Codechap\Yii3Ai\Service\AnthropicService;
 use Codechap\Yii3Ai\Service\OpenAiService;
+use Codechap\Yii3Ai\Service\OpenRouterService;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -49,6 +50,49 @@ final class AiFactoryTest extends TestCase
         $service = $factory->create('anthropic');
 
         $this->assertInstanceOf(AnthropicService::class, $service);
+    }
+
+    public function testCreateOpenRouterService(): void
+    {
+        $factory = new AiFactory([
+            'services' => [
+                'openrouter' => ['apiKey' => 'test-key-openrouter'],
+            ],
+        ], $this->httpTransport);
+
+        $service = $factory->create('openrouter');
+
+        $this->assertInstanceOf(OpenRouterService::class, $service);
+    }
+
+    public function testFactoryAppliesOpenRouterAttribution(): void
+    {
+        $headers = null;
+
+        $httpTransport = $this->createMock(HttpTransportInterface::class);
+        $httpTransport->method('postJson')->willReturnCallback(
+            function (string $url, array $requestHeaders, array $data) use (&$headers): array {
+                $headers = $requestHeaders;
+
+                return ['choices' => [['message' => ['content' => 'ok']]]];
+            },
+        );
+
+        $factory = new AiFactory([
+            'services' => [
+                'openrouter' => [
+                    'apiKey' => 'test-key-openrouter',
+                    'model' => 'openai/gpt-5.5',
+                    'referer' => 'https://example.com',
+                    'title' => 'My App',
+                ],
+            ],
+        ], $httpTransport);
+
+        $factory->create('openrouter')->query('Hi');
+
+        $this->assertSame('https://example.com', $headers['HTTP-Referer']);
+        $this->assertSame('My App', $headers['X-Title']);
     }
 
     public function testCreateThrowsOnUnknownServiceType(): void

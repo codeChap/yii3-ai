@@ -4,161 +4,46 @@ declare(strict_types=1);
 
 namespace Codechap\Yii3Ai\Service;
 
-use Codechap\Yii3Ai\AiServiceInterface;
 use Codechap\Yii3Ai\HttpTransportInterface;
 use Codechap\Yii3Ai\Prompt;
-use InvalidArgumentException;
+use Codechap\Yii3Ai\Service\Concerns\HasN;
+use Codechap\Yii3Ai\Service\Concerns\HasPenalties;
+use Codechap\Yii3Ai\Service\Concerns\HasSeed;
+use Codechap\Yii3Ai\Service\Concerns\HasStop;
+use Codechap\Yii3Ai\Service\Concerns\HasTools;
+use Codechap\Yii3Ai\Service\Concerns\HasTopP;
+use Codechap\Yii3Ai\Service\Concerns\HasUser;
+use Codechap\Yii3Ai\Service\Support\ChatCompletionResponse;
 
 /**
  * OpenAI chat completions service.
  */
-final class OpenAiService implements AiServiceInterface
+final class OpenAiService extends AbstractAiService
 {
-    private string $model = 'gpt-4o';
-    private string $systemPrompt = 'You are a helpful assistant.';
-    private ?float $temperature = null;
-    private ?int $maxTokens = null;
-    private bool $json = false;
-    private ?float $frequencyPenalty = null;
-    private ?float $presencePenalty = null;
-    private ?int $n = null;
-    private ?int $seed = null;
-    private ?float $topP = null;
-    private ?string $user = null;
-    private ?string $reasoningEffort = null;
+    use HasN;
+    use HasPenalties;
+    use HasSeed;
+    use HasStop;
+    use HasTools;
+    use HasTopP;
+    use HasUser;
+
+    protected ?string $reasoningEffort = null;
+    protected mixed $toolChoice = null;
     /** @var array<mixed>|null */
-    private ?array $tools = null;
-    private mixed $toolChoice = null;
-    /** @var array<mixed>|null */
-    private ?array $responseFormat = null;
-    /** @var list<string>|null */
-    private ?array $stop = null;
+    protected ?array $responseFormat = null;
+
     public function __construct(
-        private readonly string $apiKey,
-        private readonly HttpTransportInterface $httpTransport,
-        private readonly string $baseUrl = 'https://api.openai.com/v1/',
+        string $apiKey,
+        HttpTransportInterface $httpTransport,
+        string $baseUrl = 'https://api.openai.com/v1/',
     ) {
-        if (trim($apiKey) === '') {
-            throw new InvalidArgumentException('API key cannot be empty.');
-        }
-    }
-
-    public function withModel(string $model): static
-    {
-        $clone = clone $this;
-        $clone->model = $model;
-
-        return $clone;
-    }
-
-    public function withTemperature(float $temperature): static
-    {
-        $clone = clone $this;
-        $clone->temperature = $temperature;
-
-        return $clone;
-    }
-
-    public function withMaxTokens(int $maxTokens): static
-    {
-        $clone = clone $this;
-        $clone->maxTokens = $maxTokens;
-
-        return $clone;
-    }
-
-    public function withSystemPrompt(string $systemPrompt): static
-    {
-        $clone = clone $this;
-        $clone->systemPrompt = $systemPrompt;
-
-        return $clone;
-    }
-
-    public function withJson(bool $json = true): static
-    {
-        $clone = clone $this;
-        $clone->json = $json;
-
-        return $clone;
-    }
-
-    public function withFrequencyPenalty(float $penalty): static
-    {
-        $clone = clone $this;
-        $clone->frequencyPenalty = $penalty;
-
-        return $clone;
-    }
-
-    public function withPresencePenalty(float $penalty): static
-    {
-        $clone = clone $this;
-        $clone->presencePenalty = $penalty;
-
-        return $clone;
-    }
-
-    public function withN(int $n): static
-    {
-        $clone = clone $this;
-        $clone->n = $n;
-
-        return $clone;
-    }
-
-    public function withSeed(int $seed): static
-    {
-        $clone = clone $this;
-        $clone->seed = $seed;
-
-        return $clone;
-    }
-
-    public function withTopP(float $topP): static
-    {
-        $clone = clone $this;
-        $clone->topP = $topP;
-
-        return $clone;
-    }
-
-    public function withUser(string $user): static
-    {
-        $clone = clone $this;
-        $clone->user = $user;
-
-        return $clone;
-    }
-
-    /**
-     * @param list<string> $stop
-     */
-    public function withStop(array $stop): static
-    {
-        $clone = clone $this;
-        $clone->stop = $stop;
-
-        return $clone;
+        parent::__construct($apiKey, $httpTransport, $baseUrl, 'gpt-5.5');
     }
 
     public function withReasoningEffort(string $effort): static
     {
-        $clone = clone $this;
-        $clone->reasoningEffort = $effort;
-
-        return $clone;
-    }
-
-    /**
-     * @param array<mixed> $tools
-     */
-    public function withTools(array $tools): static
-    {
-        $clone = clone $this;
-        $clone->tools = $tools;
-
-        return $clone;
+        return $this->cloneWith('reasoningEffort', $effort);
     }
 
     /**
@@ -166,35 +51,21 @@ final class OpenAiService implements AiServiceInterface
      */
     public function withResponseFormat(array $format): static
     {
-        $clone = clone $this;
-        $clone->responseFormat = $format;
-
-        return $clone;
+        return $this->cloneWith('responseFormat', $format);
     }
 
     public function query(string|array $prompts): string|array
     {
         Prompt::validate($prompts);
 
-        $response = $this->executeQuery($prompts);
-
-        return $response['choices'][0]['message']['content'] ?? '';
+        return ChatCompletionResponse::firstContent($this->executeQuery($prompts));
     }
 
     public function queryAll(string|array $prompts): array
     {
         Prompt::validate($prompts);
 
-        $response = $this->executeQuery($prompts);
-        $content = [];
-
-        foreach ($response['choices'] ?? [] as $choice) {
-            if (isset($choice['message']['content'])) {
-                $content[] = $choice['message']['content'];
-            }
-        }
-
-        return $content;
+        return ChatCompletionResponse::allContents($this->executeQuery($prompts));
     }
 
     /**
@@ -204,21 +75,17 @@ final class OpenAiService implements AiServiceInterface
      */
     private function executeQuery(string|array $prompts): array
     {
-        $messages = Prompt::formatChatMessages($prompts, $this->systemPrompt);
+        $usesCompletionTokens = self::usesMaxCompletionTokens($this->model);
 
-        $responseFormat = $this->responseFormat;
-        if ($responseFormat === null && $this->json) {
-            $responseFormat = ['type' => 'json_object'];
-        }
-
-        $data = [
-            'messages' => $messages,
+        return $this->postChatCompletions([
+            'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
             'model' => $this->model,
             'frequency_penalty' => $this->frequencyPenalty,
-            'max_tokens' => $this->maxTokens,
+            'max_tokens' => $usesCompletionTokens ? null : $this->maxTokens,
+            'max_completion_tokens' => $usesCompletionTokens ? $this->maxTokens : null,
             'n' => $this->n,
             'presence_penalty' => $this->presencePenalty,
-            'response_format' => $responseFormat,
+            'response_format' => ChatCompletionResponse::resolveResponseFormat($this->responseFormat, $this->json),
             'seed' => $this->seed,
             'stop' => $this->stop,
             'temperature' => $this->temperature,
@@ -227,23 +94,14 @@ final class OpenAiService implements AiServiceInterface
             'top_p' => $this->topP,
             'user' => $this->user,
             'reasoning_effort' => $this->reasoningEffort,
-        ];
-
-        return $this->httpTransport->postJson(
-            $this->baseUrl . 'chat/completions',
-            $this->headers(),
-            $data,
-        );
+        ]);
     }
 
     /**
-     * @return array<string, string>
+     * The GPT-5 and o-series models reject "max_tokens" and expect "max_completion_tokens".
      */
-    private function headers(): array
+    private static function usesMaxCompletionTokens(string $model): bool
     {
-        return [
-            'Content-Type' => 'application/json',
-            'Authorization' => 'Bearer ' . trim($this->apiKey),
-        ];
+        return preg_match('/^(gpt-[5-9]|o[1-9])/', $model) === 1;
     }
 }

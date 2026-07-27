@@ -28,7 +28,7 @@ final class QueryCommand extends Command
     {
         $this
             ->addArgument('prompt', InputArgument::REQUIRED, 'The prompt to send to the AI service')
-            ->addOption('service', 's', InputOption::VALUE_REQUIRED, 'AI service type (openai, anthropic, mistral, groq, xai, google)')
+            ->addOption('service', 's', InputOption::VALUE_REQUIRED, 'AI service type (openai, anthropic, mistral, xai, google, openrouter)')
             ->addOption('model', 'm', InputOption::VALUE_REQUIRED, 'Model to use (overrides configured default)')
             ->addOption('json', 'j', InputOption::VALUE_NONE, 'Request JSON output from the AI');
     }

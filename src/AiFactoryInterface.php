@@ -12,7 +12,7 @@ interface AiFactoryInterface
     /**
      * Create an AI service instance.
      *
-     * @param string|null $serviceType The service type (openai, anthropic, mistral, groq, xai, google).
+     * @param string|null $serviceType The service type (openai, anthropic, mistral, xai, google, openrouter).
      *                                 If null, the configured default service is used.
      *
      * @throws \InvalidArgumentException If the service type is not configured or has no API key.

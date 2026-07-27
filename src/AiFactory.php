@@ -8,6 +8,7 @@ use Codechap\Yii3Ai\Service\AnthropicService;
 use Codechap\Yii3Ai\Service\GoogleService;
 use Codechap\Yii3Ai\Service\MistralService;
 use Codechap\Yii3Ai\Service\OpenAiService;
+use Codechap\Yii3Ai\Service\OpenRouterService;
 use Codechap\Yii3Ai\Service\XaiService;
 use InvalidArgumentException;
 
@@ -23,6 +24,7 @@ final class AiFactory implements AiFactoryInterface
         'mistral' => MistralService::class,
         'xai' => XaiService::class,
         'google' => GoogleService::class,
+        'openrouter' => OpenRouterService::class,
     ];
 
     private readonly string $defaultServiceType;
@@ -44,7 +46,41 @@ final class AiFactory implements AiFactoryInterface
     public function create(?string $serviceType = null): AiServiceInterface
     {
         $type = $serviceType ?? $this->defaultServiceType;
+        $serviceConfig = $this->requireServiceConfig($type);
 
+        $serviceClass = self::SERVICE_MAP[$type];
+        $service = new $serviceClass($this->requireApiKey($type, $serviceConfig), $this->httpTransport);
+
+        $service = $this->applyCommonOptions($service, $serviceConfig);
+
+        if ($service instanceof OpenRouterService) {
+            $service = $this->applyOpenRouterOptions($service, $serviceConfig);
+        }
+
+        return $service;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getAvailableServices(): array
+    {
+        $available = [];
+
+        foreach ($this->services as $type => $config) {
+            if (isset($config['apiKey']) && $config['apiKey'] !== '') {
+                $available[] = $type;
+            }
+        }
+
+        return $available;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function requireServiceConfig(string $type): array
+    {
         if (!isset(self::SERVICE_MAP[$type])) {
             throw new InvalidArgumentException(
                 sprintf(
@@ -65,7 +101,14 @@ final class AiFactory implements AiFactoryInterface
             );
         }
 
-        $serviceConfig = $this->services[$type];
+        return $this->services[$type];
+    }
+
+    /**
+     * @param array<string, mixed> $serviceConfig
+     */
+    private function requireApiKey(string $type, array $serviceConfig): string
+    {
         $apiKey = (string) ($serviceConfig['apiKey'] ?? '');
 
         if ($apiKey === '') {
@@ -74,10 +117,14 @@ final class AiFactory implements AiFactoryInterface
             );
         }
 
-        $serviceClass = self::SERVICE_MAP[$type];
+        return $apiKey;
+    }
 
-        $service = new $serviceClass($apiKey, $this->httpTransport);
-
+    /**
+     * @param array<string, mixed> $serviceConfig
+     */
+    private function applyCommonOptions(AiServiceInterface $service, array $serviceConfig): AiServiceInterface
+    {
         if (isset($serviceConfig['model']) && $serviceConfig['model'] !== '') {
             $service = $service->withModel($serviceConfig['model']);
         }
@@ -98,18 +145,18 @@ final class AiFactory implements AiFactoryInterface
     }
 
     /**
-     * @return list<string>
+     * @param array<string, mixed> $serviceConfig
      */
-    public function getAvailableServices(): array
+    private function applyOpenRouterOptions(OpenRouterService $service, array $serviceConfig): OpenRouterService
     {
-        $available = [];
-
-        foreach ($this->services as $type => $config) {
-            if (isset($config['apiKey']) && $config['apiKey'] !== '') {
-                $available[] = $type;
-            }
+        if (isset($serviceConfig['referer']) && $serviceConfig['referer'] !== '') {
+            $service = $service->withReferer((string) $serviceConfig['referer']);
         }
 
-        return $available;
+        if (isset($serviceConfig['title']) && $serviceConfig['title'] !== '') {
+            $service = $service->withTitle((string) $serviceConfig['title']);
+        }
+
+        return $service;
     }
 }

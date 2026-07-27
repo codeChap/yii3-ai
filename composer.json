@@ -1,9 +1,9 @@
 {
     "name": "codechap/yii3-ai",
-    "description": "Yii3 multi-provider AI wrapper with DI integration for OpenAI, Anthropic, Mistral, xAI, and Google Gemini.",
+    "description": "Yii3 multi-provider AI wrapper with DI integration for OpenAI, Anthropic, Mistral, xAI, Google Gemini, and OpenRouter.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["yii3", "ai", "openai", "anthropic", "mistral", "xai", "google", "gemini"],
+    "keywords": ["yii3", "ai", "openai", "anthropic", "mistral", "xai", "google", "gemini", "openrouter"],
     "autoload": {
         "psr-4": {
             "Codechap\\Yii3Ai\\": "src"
