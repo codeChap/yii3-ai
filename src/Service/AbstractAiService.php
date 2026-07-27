@@ -6,6 +6,7 @@ namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\AiServiceInterface;
 use Codechap\Yii3Ai\HttpTransportInterface;
+use Codechap\Yii3Ai\Prompt;
 use InvalidArgumentException;
 
 /**
@@ -58,6 +59,47 @@ abstract class AbstractAiService implements AiServiceInterface
     {
         return $this->cloneWith('json', $json);
     }
+
+    public function query(string|array $prompts): string|array
+    {
+        Prompt::validate($prompts);
+
+        return $this->extractFirst($this->executeQuery($prompts));
+    }
+
+    public function queryAll(string|array $prompts): array
+    {
+        Prompt::validate($prompts);
+
+        return $this->extractAll($this->executeQuery($prompts));
+    }
+
+    /**
+     * Send the provider request for the given prompts.
+     *
+     * @param string|array<mixed> $prompts
+     *
+     * @return array<string, mixed> Decoded provider response.
+     */
+    abstract protected function executeQuery(string|array $prompts): array;
+
+    /**
+     * Extract the first result from the provider response.
+     *
+     * @param array<string, mixed> $response
+     *
+     * @return string|array<mixed>
+     */
+    abstract protected function extractFirst(array $response): string|array;
+
+    /**
+     * Extract all results from the provider response.
+     *
+     * @param array<string, mixed> $response
+     *
+     * @return array<mixed>
+     */
+    abstract protected function extractAll(array $response): array;
 
     /**
      * @return array<string, string>

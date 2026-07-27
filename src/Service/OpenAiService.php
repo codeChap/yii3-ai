@@ -54,26 +54,17 @@ final class OpenAiService extends AbstractAiService
         return $this->cloneWith('responseFormat', $format);
     }
 
-    public function query(string|array $prompts): string|array
+    protected function extractFirst(array $response): string|array
     {
-        Prompt::validate($prompts);
-
-        return ChatCompletionResponse::firstContent($this->executeQuery($prompts));
+        return ChatCompletionResponse::firstContent($response);
     }
 
-    public function queryAll(string|array $prompts): array
+    protected function extractAll(array $response): array
     {
-        Prompt::validate($prompts);
-
-        return ChatCompletionResponse::allContents($this->executeQuery($prompts));
+        return ChatCompletionResponse::allContents($response);
     }
 
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         $usesCompletionTokens = self::usesMaxCompletionTokens($this->model);
 

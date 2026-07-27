@@ -54,26 +54,7 @@ final class XaiService extends AbstractAiService
         return $this->cloneWith('searchParameters', $searchParameters);
     }
 
-    public function query(string|array $prompts): string|array
-    {
-        Prompt::validate($prompts);
-
-        return $this->extractFirstResponse($this->executeQuery($prompts));
-    }
-
-    public function queryAll(string|array $prompts): array
-    {
-        Prompt::validate($prompts);
-
-        return $this->extractAllResponses($this->executeQuery($prompts));
-    }
-
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         return $this->postChatCompletions([
             'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
@@ -93,12 +74,7 @@ final class XaiService extends AbstractAiService
         ]);
     }
 
-    /**
-     * @param array<string, mixed> $response
-     *
-     * @return string|array<mixed>
-     */
-    private function extractFirstResponse(array $response): string|array
+    protected function extractFirst(array $response): string|array
     {
         $toolCalls = ChatCompletionResponse::firstToolCalls($response);
 
@@ -108,12 +84,8 @@ final class XaiService extends AbstractAiService
 
         $text = ChatCompletionResponse::firstContent($response);
 
-        if (isset($response['citations']) && $response['citations'] !== []) {
-            return [
-                'content' => $text,
-                'citations' => $response['citations'],
-                'num_sources_used' => $response['usage']['num_sources_used'] ?? null,
-            ];
+        if ($this->hasCitations($response)) {
+            return $this->citedResult($text, $response);
         }
 
         if ($this->json) {
@@ -123,12 +95,7 @@ final class XaiService extends AbstractAiService
         return $text;
     }
 
-    /**
-     * @param array<string, mixed> $response
-     *
-     * @return array<mixed>
-     */
-    private function extractAllResponses(array $response): array
+    protected function extractAll(array $response): array
     {
         $toolCalls = ChatCompletionResponse::firstToolCalls($response);
 
@@ -136,20 +103,38 @@ final class XaiService extends AbstractAiService
             return [ToolCalls::format($toolCalls)];
         }
 
-        if (isset($response['citations']) && $response['citations'] !== []) {
+        if ($this->hasCitations($response)) {
             $results = [];
 
             foreach ($response['choices'] ?? [] as $choice) {
-                $results[] = [
-                    'content' => $choice['message']['content'] ?? '',
-                    'citations' => $response['citations'],
-                    'num_sources_used' => $response['usage']['num_sources_used'] ?? null,
-                ];
+                $results[] = $this->citedResult($choice['message']['content'] ?? '', $response);
             }
 
             return $results;
         }
 
         return ChatCompletionResponse::allContentsOrJson($response, $this->json, self::SERVICE_TYPE);
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     */
+    private function hasCitations(array $response): bool
+    {
+        return isset($response['citations']) && $response['citations'] !== [];
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     *
+     * @return array{content: string, citations: mixed, num_sources_used: mixed}
+     */
+    private function citedResult(string $content, array $response): array
+    {
+        return [
+            'content' => $content,
+            'citations' => $response['citations'],
+            'num_sources_used' => $response['usage']['num_sources_used'] ?? null,
+        ];
     }
 }

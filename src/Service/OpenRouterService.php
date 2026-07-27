@@ -13,8 +13,8 @@ use Codechap\Yii3Ai\Service\Concerns\HasStop;
 use Codechap\Yii3Ai\Service\Concerns\HasTools;
 use Codechap\Yii3Ai\Service\Concerns\HasTopP;
 use Codechap\Yii3Ai\Service\Concerns\HasUser;
+use Codechap\Yii3Ai\Service\Concerns\ListsModels;
 use Codechap\Yii3Ai\Service\Support\ChatCompletionResponse;
-use Codechap\Yii3Ai\Service\Support\ModelCatalogue;
 use Codechap\Yii3Ai\Service\Support\ToolCalls;
 
 /**
@@ -34,6 +34,7 @@ final class OpenRouterService extends AbstractAiService
     use HasTools;
     use HasTopP;
     use HasUser;
+    use ListsModels;
 
     private const SERVICE_TYPE = 'openrouter';
 
@@ -131,11 +132,8 @@ final class OpenRouterService extends AbstractAiService
         return $this->cloneWith('title', $title);
     }
 
-    public function query(string|array $prompts): string|array
+    protected function extractFirst(array $response): string|array
     {
-        Prompt::validate($prompts);
-
-        $response = $this->executeQuery($prompts);
         $toolCalls = ChatCompletionResponse::firstToolCalls($response);
 
         if ($toolCalls !== null) {
@@ -145,11 +143,8 @@ final class OpenRouterService extends AbstractAiService
         return ChatCompletionResponse::firstContentOrJson($response, $this->json, self::SERVICE_TYPE);
     }
 
-    public function queryAll(string|array $prompts): array
+    protected function extractAll(array $response): array
     {
-        Prompt::validate($prompts);
-
-        $response = $this->executeQuery($prompts);
         $results = [];
 
         foreach ($response['choices'] ?? [] as $choice) {
@@ -173,29 +168,7 @@ final class OpenRouterService extends AbstractAiService
         return $results;
     }
 
-    /**
-     * Retrieve the available models from the OpenRouter catalogue.
-     *
-     * @param string|null $column Optional column to pluck from each entry, e.g. "id".
-     *
-     * @return array<mixed>
-     */
-    public function models(?string $column = null): array
-    {
-        $response = $this->httpTransport->getJson(
-            $this->baseUrl . 'models',
-            $this->bearerHeaders(),
-        );
-
-        return ModelCatalogue::fromDataResponse($response, $column);
-    }
-
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         return $this->postChatCompletions(
             [

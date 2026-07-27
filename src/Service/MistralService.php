@@ -9,8 +9,8 @@ use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasStop;
 use Codechap\Yii3Ai\Service\Concerns\HasTools;
 use Codechap\Yii3Ai\Service\Concerns\HasTopP;
+use Codechap\Yii3Ai\Service\Concerns\ListsModels;
 use Codechap\Yii3Ai\Service\Support\ChatCompletionResponse;
-use Codechap\Yii3Ai\Service\Support\ModelCatalogue;
 
 /**
  * Mistral AI chat completions service.
@@ -20,6 +20,7 @@ final class MistralService extends AbstractAiService
     use HasStop;
     use HasTools;
     use HasTopP;
+    use ListsModels;
 
     private const SERVICE_TYPE = 'mistral';
 
@@ -38,49 +39,17 @@ final class MistralService extends AbstractAiService
         return $this->cloneWith('safeMode', $safeMode);
     }
 
-    public function query(string|array $prompts): string|array
+    protected function extractFirst(array $response): string|array
     {
-        Prompt::validate($prompts);
-
-        return ChatCompletionResponse::firstContentOrJson(
-            $this->executeQuery($prompts),
-            $this->json,
-            self::SERVICE_TYPE,
-        );
+        return ChatCompletionResponse::firstContentOrJson($response, $this->json, self::SERVICE_TYPE);
     }
 
-    public function queryAll(string|array $prompts): array
+    protected function extractAll(array $response): array
     {
-        Prompt::validate($prompts);
-
-        return ChatCompletionResponse::allContentsOrJson(
-            $this->executeQuery($prompts),
-            $this->json,
-            self::SERVICE_TYPE,
-        );
+        return ChatCompletionResponse::allContentsOrJson($response, $this->json, self::SERVICE_TYPE);
     }
 
-    /**
-     * Retrieve available models from the Mistral API.
-     *
-     * @return array<mixed>
-     */
-    public function models(?string $column = null): array
-    {
-        $response = $this->httpTransport->getJson(
-            $this->baseUrl . 'models',
-            $this->bearerHeaders(),
-        );
-
-        return ModelCatalogue::fromDataResponse($response, $column);
-    }
-
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         return $this->postChatCompletions([
             'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\HttpTransportInterface;
-use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasTools;
 use Codechap\Yii3Ai\Service\Concerns\HasTopP;
 use Codechap\Yii3Ai\Service\Support\GeminiResponse;
@@ -50,18 +49,14 @@ final class GoogleService extends AbstractAiService
         return $this->cloneWith('stopSequences', $stopSequences);
     }
 
-    public function query(string|array $prompts): string|array
+    protected function extractFirst(array $response): string|array
     {
-        Prompt::validate($prompts);
-
-        return GeminiResponse::first($this->executeQuery($prompts), $this->json);
+        return GeminiResponse::first($response, $this->json);
     }
 
-    public function queryAll(string|array $prompts): array
+    protected function extractAll(array $response): array
     {
-        Prompt::validate($prompts);
-
-        return GeminiResponse::all($this->executeQuery($prompts), $this->json);
+        return GeminiResponse::all($response, $this->json);
     }
 
     /**
@@ -77,12 +72,7 @@ final class GoogleService extends AbstractAiService
         return $response['models'] ?? [];
     }
 
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         $generationConfig = array_filter([
             'temperature' => $this->temperature,

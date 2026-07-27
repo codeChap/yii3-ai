@@ -41,11 +41,9 @@ final class AnthropicService extends AbstractAiService
         return $this->cloneWith('topK', $topK);
     }
 
-    public function query(string|array $prompts): string|array
+    protected function extractFirst(array $response): string|array
     {
-        Prompt::validate($prompts);
-
-        $text = $this->executeQuery($prompts)['content'][0]['text'] ?? '';
+        $text = $response['content'][0]['text'] ?? '';
 
         if ($this->json) {
             return JsonExtractor::extractOrFail($text, self::SERVICE_TYPE);
@@ -54,31 +52,22 @@ final class AnthropicService extends AbstractAiService
         return $text;
     }
 
-    public function queryAll(string|array $prompts): array
+    protected function extractAll(array $response): array
     {
-        Prompt::validate($prompts);
-
-        $response = $this->executeQuery($prompts);
-
-        if ($this->json) {
-            $results = [];
-
-            foreach ($response['content'] ?? [] as $content) {
-                $results[] = JsonExtractor::extractOrFail($content['text'] ?? '', self::SERVICE_TYPE);
-            }
-
-            return $results;
+        if (!$this->json) {
+            return $response['content'] ?? [];
         }
 
-        return $response['content'] ?? [];
+        $results = [];
+
+        foreach ($response['content'] ?? [] as $content) {
+            $results[] = JsonExtractor::extractOrFail($content['text'] ?? '', self::SERVICE_TYPE);
+        }
+
+        return $results;
     }
 
-    /**
-     * @param string|array<mixed> $prompts
-     *
-     * @return array<string, mixed>
-     */
-    private function executeQuery(string|array $prompts): array
+    protected function executeQuery(string|array $prompts): array
     {
         return $this->httpTransport->postJson(
             $this->baseUrl . 'messages',
