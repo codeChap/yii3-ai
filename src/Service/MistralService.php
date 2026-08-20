@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\HttpTransportInterface;
-use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasStop;
 use Codechap\Yii3Ai\Service\Concerns\HasTools;
 use Codechap\Yii3Ai\Service\Concerns\HasTopP;
@@ -51,12 +50,8 @@ final class MistralService extends AbstractAiService
 
     protected function executeQuery(string|array $prompts): array
     {
-        return $this->postChatCompletions([
-            'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
-            'model' => $this->model,
-            'temperature' => $this->temperature,
+        return $this->chatCompletionRequest($prompts, [
             'top_p' => $this->topP,
-            'max_tokens' => $this->maxTokens,
             'safe_mode' => $this->safeMode,
             'tools' => $this->tools,
             'stop' => $this->stop,

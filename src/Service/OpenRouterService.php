@@ -6,7 +6,6 @@ namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\HttpTransportInterface;
 use Codechap\Yii3Ai\JsonExtractor;
-use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasPenalties;
 use Codechap\Yii3Ai\Service\Concerns\HasSeed;
 use Codechap\Yii3Ai\Service\Concerns\HasStop;
@@ -15,7 +14,6 @@ use Codechap\Yii3Ai\Service\Concerns\HasTopP;
 use Codechap\Yii3Ai\Service\Concerns\HasUser;
 use Codechap\Yii3Ai\Service\Concerns\ListsModels;
 use Codechap\Yii3Ai\Service\Support\ChatCompletionResponse;
-use Codechap\Yii3Ai\Service\Support\ToolCalls;
 
 /**
  * OpenRouter chat completions service.
@@ -134,10 +132,10 @@ final class OpenRouterService extends AbstractAiService
 
     protected function extractFirst(array $response): string|array
     {
-        $toolCalls = ChatCompletionResponse::firstToolCalls($response);
+        $toolCalls = ChatCompletionResponse::firstFormattedToolCalls($response);
 
         if ($toolCalls !== null) {
-            return ToolCalls::format($toolCalls)[0];
+            return $toolCalls[0];
         }
 
         return ChatCompletionResponse::firstContentOrJson($response, $this->json, self::SERVICE_TYPE);
@@ -151,7 +149,7 @@ final class OpenRouterService extends AbstractAiService
             $message = $choice['message'] ?? [];
 
             if (isset($message['tool_calls'])) {
-                $results[] = ToolCalls::format($message['tool_calls']);
+                $results[] = ChatCompletionResponse::formatToolCalls($message['tool_calls']);
 
                 continue;
             }
@@ -170,21 +168,18 @@ final class OpenRouterService extends AbstractAiService
 
     protected function executeQuery(string|array $prompts): array
     {
-        return $this->postChatCompletions(
+        return $this->chatCompletionRequest(
+            $prompts,
             [
-                'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
-                'model' => $this->model,
                 'models' => $this->models,
                 'provider' => $this->provider,
                 'transforms' => $this->transforms,
                 'frequency_penalty' => $this->frequencyPenalty,
-                'max_tokens' => $this->maxTokens,
                 'presence_penalty' => $this->presencePenalty,
                 'reasoning' => $this->reasoning,
                 'response_format' => ChatCompletionResponse::resolveResponseFormat($this->responseFormat, $this->json),
                 'seed' => $this->seed,
                 'stop' => $this->stop,
-                'temperature' => $this->temperature,
                 'tool_choice' => $this->toolChoice,
                 'tools' => $this->tools,
                 'top_p' => $this->topP,

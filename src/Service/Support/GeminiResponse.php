@@ -31,7 +31,7 @@ final class GeminiResponse
             throw new AiException(self::SERVICE_TYPE, 'Invalid response structure: No candidates found.');
         }
 
-        return self::requireCandidatePart($response['candidates'][0], $json);
+        return self::candidatePart($response['candidates'][0], $json, required: true) ?? '';
     }
 
     /**
@@ -52,7 +52,7 @@ final class GeminiResponse
         $results = [];
 
         foreach ($response['candidates'] as $candidate) {
-            $extracted = self::tryCandidatePart($candidate, $json);
+            $extracted = self::candidatePart($candidate, $json, required: false);
 
             if ($extracted !== null) {
                 $results[] = $extracted;
@@ -88,9 +88,9 @@ final class GeminiResponse
     /**
      * @param array<string, mixed> $candidate
      *
-     * @return string|array<mixed>
+     * @return string|array<mixed>|null
      */
-    private static function requireCandidatePart(array $candidate, bool $json): string|array
+    private static function candidatePart(array $candidate, bool $json, bool $required): string|array|null
     {
         $part = $candidate['content']['parts'][0] ?? null;
 
@@ -99,30 +99,16 @@ final class GeminiResponse
                 return '';
             }
 
-            throw new AiException(self::SERVICE_TYPE, 'Invalid response: No content parts found.');
-        }
-
-        return self::decodePart($part, $json) ?? '';
-    }
-
-    /**
-     * @param array<string, mixed> $candidate
-     *
-     * @return string|array<mixed>|null
-     */
-    private static function tryCandidatePart(array $candidate, bool $json): string|array|null
-    {
-        $part = $candidate['content']['parts'][0] ?? null;
-
-        if ($part === null) {
-            if (($candidate['finishReason'] ?? null) === 'STOP') {
-                return '';
+            if ($required) {
+                throw new AiException(self::SERVICE_TYPE, 'Invalid response: No content parts found.');
             }
 
             return null;
         }
 
-        return self::decodePart($part, $json);
+        $decoded = self::decodePart($part, $json);
+
+        return $required ? ($decoded ?? '') : $decoded;
     }
 
     /**

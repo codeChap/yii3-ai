@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Codechap\Yii3Ai\Service\Concerns;
 
 use Codechap\Yii3Ai\Service\AbstractAiService;
-use Codechap\Yii3Ai\Service\Support\ModelCatalogue;
 
 /**
  * Model catalogue retrieval via the OpenAI-compatible /models endpoint.
@@ -28,6 +27,14 @@ trait ListsModels
             $this->bearerHeaders(),
         );
 
-        return ModelCatalogue::fromDataResponse($response, $column);
+        if (empty($response['data'])) {
+            return [];
+        }
+
+        if ($column !== null) {
+            return array_column($response['data'], $column);
+        }
+
+        return $response['data'];
     }
 }

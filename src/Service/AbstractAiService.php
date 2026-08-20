@@ -121,19 +121,32 @@ abstract class AbstractAiService implements AiServiceInterface
     }
 
     /**
-     * Post to an OpenAI-compatible chat/completions endpoint.
+     * Post an OpenAI-compatible chat/completions request.
      *
-     * @param array<string, mixed> $data
+     * Extra $options are merged on top of the shared message envelope and may
+     * override the default keys.
+     *
+     * @param string|array<mixed> $prompts
+     * @param array<string, mixed> $options
      * @param array<string, string>|null $headers
      *
      * @return array<string, mixed>
      */
-    protected function postChatCompletions(array $data, ?array $headers = null): array
-    {
+    protected function chatCompletionRequest(
+        string|array $prompts,
+        array $options = [],
+        ?array $headers = null,
+    ): array {
         return $this->httpTransport->postJson(
             $this->baseUrl . 'chat/completions',
             $headers ?? $this->bearerHeaders(),
-            $data,
+            [
+                'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
+                'model' => $this->model,
+                'temperature' => $this->temperature,
+                'max_tokens' => $this->maxTokens,
+                ...$options,
+            ],
         );
     }
 

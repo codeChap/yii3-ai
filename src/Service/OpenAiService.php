@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\HttpTransportInterface;
-use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasN;
 use Codechap\Yii3Ai\Service\Concerns\HasPenalties;
 use Codechap\Yii3Ai\Service\Concerns\HasSeed;
@@ -68,9 +67,7 @@ final class OpenAiService extends AbstractAiService
     {
         $usesCompletionTokens = self::usesMaxCompletionTokens($this->model);
 
-        return $this->postChatCompletions([
-            'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
-            'model' => $this->model,
+        return $this->chatCompletionRequest($prompts, [
             'frequency_penalty' => $this->frequencyPenalty,
             'max_tokens' => $usesCompletionTokens ? null : $this->maxTokens,
             'max_completion_tokens' => $usesCompletionTokens ? $this->maxTokens : null,
@@ -79,7 +76,6 @@ final class OpenAiService extends AbstractAiService
             'response_format' => ChatCompletionResponse::resolveResponseFormat($this->responseFormat, $this->json),
             'seed' => $this->seed,
             'stop' => $this->stop,
-            'temperature' => $this->temperature,
             'tool_choice' => $this->toolChoice,
             'tools' => $this->tools,
             'top_p' => $this->topP,

@@ -80,11 +80,46 @@ final class ChatCompletionResponse
      *
      * @return array<int, array<string, mixed>>|null
      */
-    public static function firstToolCalls(array $response): ?array
+    private static function firstToolCalls(array $response): ?array
     {
         $toolCalls = $response['choices'][0]['message']['tool_calls'] ?? null;
 
         return is_array($toolCalls) ? $toolCalls : null;
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     *
+     * @return list<array{id: string, type: string, function: array{name: string, arguments: mixed}}>|null
+     */
+    public static function firstFormattedToolCalls(array $response): ?array
+    {
+        $toolCalls = self::firstToolCalls($response);
+
+        return $toolCalls !== null ? self::formatToolCalls($toolCalls) : null;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $toolCalls
+     *
+     * @return list<array{id: string, type: string, function: array{name: string, arguments: mixed}}>
+     */
+    public static function formatToolCalls(array $toolCalls): array
+    {
+        $results = [];
+
+        foreach ($toolCalls as $call) {
+            $results[] = [
+                'id' => $call['id'],
+                'type' => $call['type'] ?? 'function',
+                'function' => [
+                    'name' => $call['function']['name'],
+                    'arguments' => json_decode((string) $call['function']['arguments'], true),
+                ],
+            ];
+        }
+
+        return $results;
     }
 
     /**

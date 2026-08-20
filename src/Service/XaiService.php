@@ -6,7 +6,6 @@ namespace Codechap\Yii3Ai\Service;
 
 use Codechap\Yii3Ai\HttpTransportInterface;
 use Codechap\Yii3Ai\JsonExtractor;
-use Codechap\Yii3Ai\Prompt;
 use Codechap\Yii3Ai\Service\Concerns\HasN;
 use Codechap\Yii3Ai\Service\Concerns\HasPenalties;
 use Codechap\Yii3Ai\Service\Concerns\HasSeed;
@@ -15,7 +14,6 @@ use Codechap\Yii3Ai\Service\Concerns\HasTools;
 use Codechap\Yii3Ai\Service\Concerns\HasTopP;
 use Codechap\Yii3Ai\Service\Concerns\HasUser;
 use Codechap\Yii3Ai\Service\Support\ChatCompletionResponse;
-use Codechap\Yii3Ai\Service\Support\ToolCalls;
 
 /**
  * xAI (Grok) chat completions service.
@@ -56,16 +54,12 @@ final class XaiService extends AbstractAiService
 
     protected function executeQuery(string|array $prompts): array
     {
-        return $this->postChatCompletions([
-            'messages' => Prompt::formatChatMessages($prompts, $this->systemPrompt),
-            'model' => $this->model,
+        return $this->chatCompletionRequest($prompts, [
             'frequency_penalty' => $this->frequencyPenalty,
-            'max_tokens' => $this->maxTokens,
             'n' => $this->n,
             'presence_penalty' => $this->presencePenalty,
             'seed' => $this->seed,
             'stop' => $this->stop,
-            'temperature' => $this->temperature,
             'tool_choice' => $this->toolChoice,
             'tools' => $this->tools,
             'top_p' => $this->topP,
@@ -76,10 +70,10 @@ final class XaiService extends AbstractAiService
 
     protected function extractFirst(array $response): string|array
     {
-        $toolCalls = ChatCompletionResponse::firstToolCalls($response);
+        $toolCalls = ChatCompletionResponse::firstFormattedToolCalls($response);
 
         if ($toolCalls !== null) {
-            return ToolCalls::format($toolCalls)[0];
+            return $toolCalls[0];
         }
 
         $text = ChatCompletionResponse::firstContent($response);
@@ -97,10 +91,10 @@ final class XaiService extends AbstractAiService
 
     protected function extractAll(array $response): array
     {
-        $toolCalls = ChatCompletionResponse::firstToolCalls($response);
+        $toolCalls = ChatCompletionResponse::firstFormattedToolCalls($response);
 
         if ($toolCalls !== null) {
-            return [ToolCalls::format($toolCalls)];
+            return [$toolCalls];
         }
 
         if ($this->hasCitations($response)) {
